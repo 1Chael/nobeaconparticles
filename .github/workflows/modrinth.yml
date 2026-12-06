@@ -28,8 +28,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      # Requires repo secrets/vars: MODRINTH_TOKEN (secret), modrinth_project_id (var).
+      # Requires repo secrets/vars: MODRINTH_TOKEN (secret), MODRINTH_PROJECT_ID (var).
       - name: Publish to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-        run: ./gradlew modrinth --no-daemon -Pmodrinth_project_id=${{ vars.modrinth_project_id }}
+        run: ./gradlew modrinth --no-daemon -Pmodrinth_project_id=${{ vars.MODRINTH_PROJECT_ID }}
