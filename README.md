@@ -69,3 +69,20 @@ limitations), `CHANGELOG.md`. Spec/plan under `docs/superpowers/`.
 
 **MIT** — see `LICENSE`. Own code; no copied snippets from third-party mods
 (reviewed prior art; e.g. "No Beacon Particles" by boyonk913 is All-Rights-Reserved).
+
+## Modrinth
+
+**Modrinth-ready.** Server-side Fabric, Minecraft 26.2, MIT, no Fabric API, no
+client, no new packets/registries, no persistence. Artifact
+`nobeaconparticles-1.0.0+26.2.jar`; version `1.0.0+26.2`. Page text:
+`MODRINTH.md`; changelog `CHANGELOG.md`. 
+
+Optional publishing via Minotaur (`com.modrinth.minotaur` 2.10.0):
+`./gradlew modrinth` with env `MODRINTH_TOKEN` (secret) and `-Pmodrinth_project_id=<id>`
+(or `vars.modrinth_project_id`); token never committed; `MODRINTH_TOKEN` unset →
+task fails, `build` unaffected. CI: `.github/workflows/build.yml` +
+`.github/workflows/modrinth.yml`. **Not yet published**; no project ID/token set. 
+
+**Scope note for listing:** global; suppress *all* `ambient=true` effects incl.
+**other mods'**; only particle presentation; effects/HUD/duration/amplifier
+unchanged; vanilla clients.

@@ -1,6 +1,8 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
+	// Modrinth publishing (prepared; not invoked by `build`). Needs MODRINTH_TOKEN + modrinth_project_id; see MODRINTH.md.
+	id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 repositories {
@@ -88,4 +90,38 @@ publishing {
 	repositories {
 		// Add repositories to publish to here.
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Modrinth publishing (prepared; `./gradlew modrinth`, NOT part of `build`).
+// Token: env MODRINTH_TOKEN (never committed). projectId: modrinth_project_id.
+// Server-side Fabric mod for Minecraft 26.2; no Fabric API; no client; MIT.
+// ---------------------------------------------------------------------------
+def changelogSection = { String ver ->
+	def lines = rootProject.file("CHANGELOG.md").readLines()
+	def heading = "## [${ver}]"
+	int start = lines.findIndexOf { it == heading || it.startsWith(heading + " ") }
+	if (start < 0) throw new GradleException("CHANGELOG.md missing heading: ${heading}")
+	def body = lines.drop(start + 1).takeWhile { !it.startsWith("## [") }.join("\n").trim()
+	if (body.isEmpty()) throw new GradleException("CHANGELOG.md empty section: ${heading}")
+	return body
+}
+
+modrinth {
+	token = System.getenv("MODRINTH_TOKEN") ?: providers.gradleProperty("modrinth_token").getOrNull()
+	projectId = project.findProperty("modrinth_project_id") ?: ""
+	versionNumber = project.version.toString()
+	versionName = "${project.name} ${project.version}"
+	versionType = "release"
+	uploadFile = tasks.named("jar")
+	gameVersions = ["${project.minecraft_version}"]
+	loaders = ["fabric"]
+	environment = "server_only"
+	changelog = changelogSection(project.version.toString())
+	syncBodyFrom = rootProject.file("MODRINTH.md").text
+	// No required dependencies (no Fabric API). Nothing added.
+}
+
+tasks.named("modrinth") {
+	dependsOn tasks.named("build")
 }
