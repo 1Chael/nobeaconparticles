@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "nobeaconparticles",
+	"version": "${version}",
+	"name": "No Beacon Particles",
+	"description": "Server-side-only: removes ambient (beacon, conduit, etc.) status-effect swirl particles without changing effects; works with vanilla clients.",
+	"authors": ["No Beacon Particles contributors"],
+	"license": "MIT",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"nobeaconparticles.NoBeaconParticles"
+		]
+	},
+	"mixins": [
+		"nobeaconparticles.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25"
+	}
+}
