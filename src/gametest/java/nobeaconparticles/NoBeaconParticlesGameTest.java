@@ -207,4 +207,21 @@ public final class NoBeaconParticlesGameTest {
 			}
 		});
 	}
+
+	@GameTest
+	public void ambientOnServerPlayerProducesNoParticlesButKeepsEffect(GameTestHelper helper) {
+		net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.addEffect(effect(MobEffects.SPEED, 600, 0, /*ambient*/ true, true));
+		helper.runAfterDelay(2, () -> {
+			try {
+				Assertions.assertTrue(synchedParticles(player).isEmpty(), "ambient on player -> empty synced list");
+				Assertions.assertNotNull(player.getEffect(MobEffects.SPEED));
+				Assertions.assertTrue(player.getEffect(MobEffects.SPEED).isAmbient());
+				Assertions.assertTrue(player.hasEffect(MobEffects.SPEED));
+				helper.succeed();
+			} catch (Throwable t) {
+				helper.fail("playerAmbient: " + t);
+			}
+		});
+	}
 }
