@@ -8,3 +8,5 @@ run/
 .project
 .settings/
 .superpowers/
+logs/
+mods/
