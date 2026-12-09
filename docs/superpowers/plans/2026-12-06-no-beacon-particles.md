@@ -16,6 +16,7 @@
 - No new packets, registries, blocks, items; no persistence; no gameplay change; `active_effects` NBT byte-identical with/without mod.
 - `minecraft`: `~26.2`; `java`: `>=25`; `fabricloader`: `>=0.20.1`; non-remapping Loom; official names.
 - Do not modify `ambient`, `visible`, `showIcon`, `MobEffectInstance`, `DATA_EFFECT_AMBIENCE_ID`, effect packets, or `removeEffectParticles`.
+  *(Post-delivery addendum: `BeaconBlockEntityMixin` forces `visible=false` on **beacon-applied** `MobEffectInstance` construction, keeping `ambient` + `showIcon`; see design addendum + `RESEARCH.md` §8. `MobEffectInstance` otherwise untouched; `visible` for non-beacon sources untouched.)*
 - `require = 1` on the mixin; no silent no-op on version mismatch.
 - Version `1.0.0+26.2`; license (MIT); `.gitignore`; `README.md`; `LICENSE`; `CHANGELOG.md`.
 - Dedicated-server testing on **port 25589** (not 25565); `~/Projects` + `~/.gradle` on `/mnt/p3`.

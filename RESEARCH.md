@@ -36,7 +36,7 @@ Verified against 26.2 bytecode; names match the starting hypothesis.
 
 - Fields: `effect`, `duration`, `amplifier`, **`ambient`**, `visible`, `showIcon`, `hiddenEffect`, `blendState`.
 - `isAmbient()`, `isVisible()`, `showIcon()`, `getDuration()`, `getAmplifier()`, `getEffect()`.
-- **`isVisible()` = the `visible` flag = `/effect give ... <showParticles>`; `hideParticles`/`false` → not visible → excluded.** (Vanilla already filters these out of particles.)
+- **`isVisible()` = the `visible` flag = `/effect give ... <hideParticles>` inverted; `hideParticles=true` → `visible=false` → excluded; `hideParticles=false` → `visible=true`.** `/effect` always applies `ambient=false`. (Vanilla already filters invisible effects out of particles.) *(Verified against `EffectCommands` bytecode + `MobEffectInstance.update`.)*
 - `getParticleOptions()` → `effect.value().createParticleOptions(this)` → `net.minecraft.core.particles.ParticleOptions` (`MobEffect.particleFactory`).
 - HUD icon (`showIcon`) and effect application are **separate packet paths** from particles.
 
@@ -173,15 +173,64 @@ Violates server-only / vanilla-client requirement.
 - **Ambient scope:** suppress particles from **any** `LivingEntity` effect with `isAmbient()==true`,
   regardless of source (beacon, conduit, vanilla sources, other mods/plugins). Not limited to
   beacon/conduit. **Non-ambient effects are untouched**, including `hideParticles=false/true` behavior.
-- **What is NOT suppressed:** effect application, duration, amplifier, `ambient`, `visible`, `showIcon`,
+- **What is NOT suppressed:** effect application, duration, amplifier, `ambient`, `showIcon`,
   HUD icons, effect sounds, `DATA_EFFECT_AMBIENCE_ID`, `ClientboundUpdateMobEffectPacket`, all other
   particles (potion splashes, clouds, block breaking, `/particle`, other mods' `sendParticles`),
-  `AreaEffectCloud` own particles, beacon beam.
-- **No gameplay change; no persistence; no new packets/registries/blocks/items; no Fabric API; no client
-  entrypoint; `"environment":"server"`; no `client` mixin array.**
+  `AreaEffectCloud` own particles, beacon beam. `visible`/`show_particles` untouched **except**
+  `BeaconBlockEntityMixin` forces `visible=false` on **beacon-applied** effects (added on request;
+  see §8). 
+- **No persistence; no new packets/registries/blocks/items; no Fabric API; no client
+  entrypoint; `"environment":"server"`; no `client` mixin array.** No gameplay change **except**
+  `visible` flag on beacon-applied effects.
 
 ## 7. Chosen hook summary
 
 **Approach A**, concrete injection **`@WrapOperation` on `java.util.stream.Stream.filter(...)` inside
 `LivingEntity.updateSynchronizedMobEffectParticles`**, combining vanilla predicate with
 `!MobEffectInstance::isAmbient`. One narrow mixin; everything else vanilla. (Fallbacks recorded above.)
+
+---
+
+## 8. Addendum (on request): `BeaconBlockEntityMixin` — stop beacon re-setting `show_particles`
+
+**Conflict with §1-7 "rendered-particles-only / nothing else".** The earlier sections document
+approach A, which stops *rendered* ambient particles while leaving `MobEffectInstance` untouched. The
+following was added **on explicit user request** ("don't let beacon reapplies show particles / ambient
+that showing particles" / "make beacon set show particles false instead true"), and supersedes any
+claim above that `visible` is unchanged.
+
+**Problem (verified in live 26.2 + Carpet + beacon + RCON scenario A/B, `minecraft:speed`, L1 iron
+pyramid, `primary_effect=minecraft:speed`, player in range):**
+- Vanilla `BeaconBlockEntity.applyEffects` every ~4 s does
+  `new MobEffectInstance(effect, duration, amp, ambient=true, visible=true)`. 
+- Vanilla `MobEffectInstance."<init>"(Holder,IIZZ)V` 5-arg sets `showIcon = visible`. 
+- Vanilla `MobEffectInstance.update(other)` `if (other.visible != this.visible) this.visible = other.visible`. 
+- Since `other.visible=true`, any re-applying beacon **resets `show_particles` (`visible`) back to
+  `1b`**, overwriting e.g. `/effect give ... hideParticles=true`, **on the same effect type**. 
+- Without this addendum, `show_particles` reads `1`; with it, `show_particles` reads `0`. 
+
+**Why not just `@ModifyArgs` `args[4]=false`.** The construction uses vanilla's **5-arg** constructor;
+`@ModifyArgs` can only rewrite passed args, but `showIcon` is derived inside `this(..., visible, visible)`.
+Setting `visible=false` would knock out `showIcon`. Use `@Redirect`. (Confirmed by failing test.) 
+
+**Hook:** `nobeaconparticles.mixin.BeaconBlockEntityMixin`, `@Redirect(method="applyEffects",
+at=@At(value="NEW", target="Lnet/minecraft/world/effect/MobEffectInstance;"), require=1)`; rebuild as
+```java
+new MobEffectInstance(effect, duration, amplifier, ambient, /*visible*/ false, /*showIcon*/ true);
+```
+`@At(value="NEW")`, not `INVOKE <init>` (Sponge rejects illegal constructor `@Redirect`). Construction
+site in `applyEffects` has no other `MobEffectInstance`. `@Redirect` composes; `require=1`. 
+
+**Preserved:** `ambient` passthrough (vanilla `true`, not forced `false`); `showIcon=true`; `duration`,
+`amplifier`, `effect`, `getParticleOptions`, `DATA_EFFECT_AMBIENCE_ID`, HUD icon + ambient blue border,
+packets, effect application. **Only `visible`/`show_particles` for *beacon-applied* effects is forced
+`false`.** 
+
+**Scope note / mixed-effect caveat.** Vanilla tracks one `MobEffectInstance` per effect type.
+`visible`, `ambient`, `duration`, `amplifier`, `showIcon`, `hiddenEffect`, `blendState` are *merged*
+into any existing instance. Forcing beacon `visible=false` means **a re-applying beacon will reset
+`visible` to `false`**, which can affect a *non-ambient* application of the *same* effect type sharing
+the instance. Rendered particles for `ambient=true` are removed anyway; for `ambient=false` + `visible`
+interactions, vanilla `MobEffectInstance.update()` merge order decides. Non-beacon sources untouched. 
+
+**No conflict resolution of `ambient`.** We do not force `ambient=false`. 

@@ -15,7 +15,7 @@ MixinExtras **0.5.5**. Dedicated server **port 25589** (not 25565), `online-mode
 ```
 ./gradlew clean build                 -> BUILD SUCCESSFUL
 ./gradlew clean test build            -> BUILD SUCCESSFUL (5/5 unit tests)
-./gradlew runGameTest                 -> "All 9 required tests passed :)" BUILD SUCCESSFUL
+./gradlew runGameTest                 -> "All 10 required tests passed :)" BUILD SUCCESSFUL
 ```
 Release jar `build/libs/nobeaconparticles-1.0.0+26.2.jar` (+ sources). Contains **no**
 `net/minecraft/client`, **no** Fabric API, no `client` mixin array.
@@ -25,7 +25,7 @@ Release jar `build/libs/nobeaconparticles-1.0.0+26.2.jar` (+ sources). Contains 
 vanilla predicate preserved (only ever narrows); combines with `isVisible`/`hideParticles`;
 no mutation of `MobEffectInstance`.
 
-### Fabric **GameTests** (9/9, real `ServerLevel` + `LivingEntity`, headless server)
+### Fabric **GameTests** (10/10, real `ServerLevel` + `LivingEntity`, headless server)
 `NoBeaconParticlesGameTest`; reading **actual** synched entity data
 (`DATA_EFFECT_PARTICLES`, `DATA_EFFECT_AMBIENCE_ID`) + effect state:
 1. **ambient-only** → synced list **empty**; `DATA_EFFECT_AMBIENCE_ID == areAllEffectsAmbient(...)`
@@ -40,6 +40,19 @@ no mutation of `MobEffectInstance`.
 7. **short-duration expiry** → expired; list empty; no stale; no error.
 8. (with #1) ambience consistency when list ends up empty; nothing re-set after.
 9. **ambient on `ServerPlayer`** (not just mob) → empty synced list; effect intact & `hasEffect`.
+10. **`BeaconBlockEntityMixin`** `@Redirect` on `MobEffectInstance` construction (`NEW`)
+    inside `BeaconBlockEntity.applyEffects`, invoking vanilla `applyEffects` on a real
+    `ServerPlayer` in range with `MobEffects.SPEED`, `levels=1`: `isVisible=false`
+    (`show_particles=0b`), `isAmbient=true`, `showIcon=true`, `amplifier`,
+    `duration`, `getEffect()`, effect type intact. 
+
+**Real Carpet + beacon + RCON verification (26.2, our mod, fake player `Steve`, `forceload`, iron pyramid L1, `primary_effect=minecraft:speed`):**
+- **Beacon only:** `[{duration, show_icon:1b, ambient:1b, id:"minecraft:speed", show_particles:0b}]`. 
+- **Beacon + `/effect give Steve speed 600 0 false/true` on same effect:** `show_particles` stays `0b` (beacon re-applies `visible=false`, resetting command `hideParticles` choice); `ambient`/`show_icon` vanilla-merge as usual; effect intact. 
+- **Mixed:** `minecraft:speed` (beacon, `ambient=1`, `show_particles=0`) + `minecraft:regeneration` (`/effect`, `ambient=0`, `show_particles=1`) → only `regeneration` `DATA_EFFECT_PARTICLES` contribution; speed filtered (and `visible=false`). 
+- **No beacon + `/effect ... hideParticles=true`:** `show_particles:0b`, `ambient=0`, `show_icon:0b`; `hideParticles=false` + no reapply → `show_particles=1`. 
+
+(And in my earlier analysis WITHOUT this `BeaconBlockEntityMixin`, scenario A printed `show_particles` `1`; WITH it, `0`.)
 
 ### Real **clean dedicated server** (release jar + **only Fabric Loader**, nothing else)
 - `fabric-installer` clean dir, `mods/` only `nobeaconparticles-1.0.0+26.2.jar`, port **25589**.

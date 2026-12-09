@@ -3,8 +3,10 @@
 **Server-side-only Fabric mod for Minecraft 26.2.** Removes ambient status-effect
 swirl particles — from **beacons**, **conduits**, hot-spring nausea, nautilus
 breath, and any effect applied with `ambient = true`, **including other mods'**
-ambient effects — without changing anything else. **Vanilla, unmodded clients
-connect and work normally; no client mod is required.**
+ambient effects. Nothing else changes except beacon-applied `show_particles`
+is forced `false`; `ambient`, `showIcon`, HUD, duration, amplifier, effect
+application, sounds, packets are untouched. **Vanilla, unmodded clients connect
+and work normally; no client mod is required.**
 
 ---
 
@@ -18,18 +20,24 @@ persistence; no gameplay change; **MIT**.
 
 - Stops particle output of `MobEffectInstance.isAmbient() == true` effects on all
   `LivingEntity`s (players + mobs) by narrowing vanilla's own filter in
-  `LivingEntity.updateSynchronizedMobEffectParticles()`. Single narrow Mixin
-  `@WrapOperation`, `require = 1`, composes with other mods.
+  `LivingEntity.updateSynchronizedMobEffectParticles()`. 
+- **Stops beacons from re-setting `show_particles`.** Vanilla beacons re-apply
+  `visible=true` every ~4 s; our `@Redirect` on `BeaconBlockEntity.applyEffects`
+  builds `MobEffectInstance(..., ambient=true, visible=false, showIcon=true)`.
+  Narrow Mixins, `require = 1`, compose with other mods.
 
 ## What it does **not** do
 
-- **No effect changes:** duration, amplifier, `ambient`, `visible`,
-  `showIcon`, `hideParticles`/`showParticles`, effect application, sounds, HUD
-  icons (including the ambient blue border) are untouched; effect packets
-  unchanged; **`/data get entity @s active_effects` identical with/without the
-  mod.**
-- **Non-ambient effects are completely unchanged** (drunk splash potions,
-  `/effect` non-ambient, `hideParticles=false/true`).
+- **No gameplay change.** Rendered ambient particles are removed; one
+  effect-data nuance added: **beacon-applied `show_particles` (`visible`)
+  forced `false`, `ambient` + `showIcon` + all else preserved.** 
+- **No change:** duration, amplifier, `ambient`, `showIcon`, effect application,
+  sounds, HUD icons (incl. ambient blue border); effect packets unchanged. 
+- **Non-beacon-applied effects are unchanged** incl. non-ambient drunk splash
+  potions, `/effect` `hideParticles=false/true`, mobs; **non-ambient effects
+  remain.** `/data get entity @s active_effects` for `/effect`-applied
+  (non-beacon) effects is identical with/without; **beacon-applied
+  `show_particles` reads `0b`.**
 - No `/particle`, potion-splash, area-cloud, beacon-beam, block, or other
   particle suppression. **No per-player filtering.** No client injection. No
   Fabric API. No config in 1.0.0. Stores no data.

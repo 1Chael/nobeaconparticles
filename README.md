@@ -15,20 +15,35 @@ unaffected for vanilla; on LAN, clients don't need the mod (server applies it).
 - Suppresses particle output of `MobEffectInstance.isAmbient() == true` effects on
   every `LivingEntity` (players + mobs), by narrowing vanilla's own filter in
   `LivingEntity.updateSynchronizedMobEffectParticles()`.
-- Implemented as one narrow Mixin `@WrapOperation` on `Stream.filter(...)`
-  (`require = 1`, composes with other mods). See `RESEARCH.md`.
+- **Stops vanilla beacons from re-setting `show_particles`.** `BeaconBlockEntity`
+  re-applies `MobEffectInstance(..., ambient=true, visible=true)` every ~4 s;
+  because vanilla `MobEffectInstance.update()` copies `other.visible`, it would
+  reset `show_particles` back to `1` (e.g. after `/effect ... hideParticles`) on
+  the same effect. A narrow `@Redirect` on the construction inside
+  `BeaconBlockEntity.applyEffects` rebuilds it as `(ambient=true, visible=false,
+  showIcon=true)`. (Rendered particles are removed anyway; this just stops the
+  flag.) 
+- Implemented as two narrow Mixins (`require = 1`, compose with other mods); no
+  client injection. See `RESEARCH.md`. 
 
 ## What it does **not** do
 
-- No effect changes: **duration, amplifier, `ambient`, `visible`, `showIcon`,
-  `hideParticles`/`showParticles`, effect application, sounds, and HUD icons
-  (including the ambient blue border) are untouched.** Effect packets are not
-  modified.
-- **Non-ambient effects are completely unchanged** (e.g. drunk splash potions,
-  `/effect` non-ambient, `hideParticles=false/true`).
+- **No gameplay change.** Rendered ambient particles are removed; **only one
+  effect-data nuance is added (beacon-applied `visible` / `show_particles`
+  forced `false`, `ambient` + `showIcon` + all else preserved).** Originally
+  (rendered-only) nothing else; this `show_particles` addition was explicitly
+  requested. 
+- **No effect changes to duration, amplifier, `ambient`, `showIcon`, effect
+  application, sounds, HUD icons (incl. ambient blue border), or effect packets.**
+- **No other effect data changes:** **non-beacon-applied** effects are
+  **completely unchanged**, incl. **non-ambient** drunk splash potions, `/effect`
+  (`hideParticles=false/true`), conduit-applied conditions on non-shared
+  effects, mobs. *(Caveat, vanilla `MobEffectInstance.update()` merging on the
+  *same* effect type can interact between sources; beacon re-applies `visible`;
+  our change only changes what beacon re-applies.)*
 - No `/particle`, potion-splash, area-cloud, beacon-beam, block, or other
   particle suppression; no per-player filtering; no client injection; no new
-  packets, registries, blocks, or items; no persistence; no gameplay change.
+  packets, registries, blocks, or items; no persistence.
 - **No config toggle in 1.0.0.**
 
 ## Scope

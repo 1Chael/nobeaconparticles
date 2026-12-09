@@ -89,3 +89,33 @@ projects `~/Projects`, Gradle home `~/.gradle` on `/mnt/p3` (NTFS).
 - Exact template `settings.gradle`/`build.gradle` details from the official 26.2
   template; `runServer` task; `run/` dir; `eula.txt` for headless testing.
 - Mixin primary vs fallback confirmation at build time (recorded in TEST_REPORT).
+
+---
+
+## Addendum (on request, after delivery): `BeaconBlockEntityMixin`
+
+User asked to **"make beacon set show particles false instead true"**. Original
+rendered-particle scope (approach A, leave `visible` untouched) insufficient
+because vanilla `BeaconBlockEntity.applyEffects` re-applies `visible=true` every
+~4 s + `MobEffectInstance.update` copies it, resetting `show_particles` on the
+same effect. 
+
+**Added** `nobeaconparticles.mixin.BeaconBlockEntityMixin` `@Redirect` `@At(NEW,
+MobEffectInstance)` in `applyEffects`, rebuilding `MobEffectInstance(...,
+ambient=true, visible=false, showIcon=true)`. Force only `visible=false`
+(`show_particles=0`); `ambient`, `showIcon`, everything else preserved. 
+
+**Supersedes** any earlier "no `visible` changes / byte-for-byte / rendered-only"
+for *beacon-applied* effects. Still no change: `ambient`, `showIcon`, `duration`,
+`amplifier`, `effect`, `DATA_EFFECT_AMBIENCE_ID`, `DATA_EFFECT_PARTICLES` source
+(unmodified by us; `visible=false` also hides in vanilla), effect packets, HUD,
+effect application, gameplay. Non-beacon sources unaffected; vanilla
+`MobEffectInstance.update` same-type merge caveat noted. `require=1`. 
+
+**Tests:** `beaconApplyEffectsSetsShowParticlesFalseKeepsAmbientAndEffect`
+(gametest #10); live Carpet+beacon+RCON verification. Total Fabric GameTests
+10/10; JUnit 5/5. 
+
+**Rationale recorded:** `@ModifyArgs` insufficient because vanilla 5-arg
+constructor derives `showIcon=visible`; `@Redirect` `@At(INVOKE <init>)` rejected;
+`@At(NEW)` correct. 

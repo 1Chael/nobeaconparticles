@@ -224,4 +224,40 @@ public final class NoBeaconParticlesGameTest {
 			}
 		});
 	}
+
+	@GameTest
+	public void beaconApplyEffectsSetsShowParticlesFalseKeepsAmbientAndEffect(GameTestHelper helper) {
+		// verified target: private static BeaconBlockEntity.applyEffects(Level,BlockPos,int,Holder<MobEffect>,Holder<MobEffect>)
+		net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		net.minecraft.server.level.ServerLevel level = helper.getLevel();
+		BlockPos abs = helper.absolutePos(new BlockPos(0, 1, 0));
+		player.setPos(abs.getX() + 0.5, abs.getY(), abs.getZ() + 0.5);
+
+		try {
+			java.lang.reflect.Method m = net.minecraft.world.level.block.entity.BeaconBlockEntity.class.getDeclaredMethod(
+					"applyEffects", net.minecraft.world.level.Level.class, BlockPos.class, int.class,
+					net.minecraft.core.Holder.class, net.minecraft.core.Holder.class);
+			m.setAccessible(true);
+			m.invoke(null, level, abs, 1, MobEffects.SPEED, null);   // primary speed, no secondary
+		} catch (Throwable t) {
+			helper.fail("beacon applyEffects invoke failed: " + t);
+			return;
+		}
+
+		helper.runAfterDelay(1, () -> {
+			try {
+				MobEffectInstance inst = player.getEffect(MobEffects.SPEED);
+				Assertions.assertNotNull(inst, "beacon must still apply the effect");
+				Assertions.assertFalse(inst.isVisible(), "beacon show_particles must be forced false");
+				Assertions.assertTrue(inst.isAmbient(), "beacon ambient must remain true");
+				Assertions.assertTrue(inst.showIcon(), "HUD icon must remain");
+				Assertions.assertEquals(0, inst.getAmplifier(), "amplifier unchanged");
+				Assertions.assertTrue(inst.getDuration() > 0, "duration applied");
+				Assertions.assertTrue(inst.is(MobEffects.SPEED), "effect type unchanged");
+				helper.succeed();
+			} catch (Throwable t) {
+				helper.fail("beaconApplyEffects: " + t);
+			}
+		});
+	}
 }
